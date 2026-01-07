@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>고급 테트리스</title>
+<style>
+    body {
+        background-color: black;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        height: 100vh;
+        margin: 0;
+        color: white;
+        font-family: Arial, sans-serif;
+    }
+    #container {
+        display: flex;
+        gap: 30px;
+        align-items: flex-start;
+    }
+    #game {
+        background-color: #222;
+        display: grid;
+        grid-template-rows: repeat(20, 30px);
+        grid-template-columns: repeat(10, 30px);
+        gap: 1px;
+        position: relative;
+    }
+    .cell {
+        width: 30px;
+        height: 30px;
+        background-color: #333;
+    }
+    #score-panel {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        font-size: 20px;
+    }
+    #decor {
+        display: grid;
+        grid-template-columns: repeat(4, 30px);
+        grid-template-rows: repeat(8, 30px);
+        gap: 2px;
+    }
+    .decor-block {
+        width: 30px;
+        height: 30px;
+        background-color: #444;
+    }
+    .flash {
+        animation: flashEffect 0.5s ease-in-out 3;
+    }
+    @keyframes flashEffect {
+        0%, 100% { background-color: #222; }
+        50% { background-color: yellow; }
+    }
+</style>
+</head>
+<body>
+<div id="container">
+    <div id="game"></div>
+    <div id="score-panel">
+        <div id="score">점수: 0</div>
+        <div id="combo">콤보: X0</div>
+    </div>
+    <div id="decor"></div>
+</div>
+
+<script>
+const rows = 20;
+const cols = 10;
+const game = document.getElementById('game');
+const scoreDisplay = document.getElementById('score');
+const comboDisplay = document.getElementById('combo');
+const decor = document.getElementById('decor');
+
+let score = 0;
+let combo = 0;
+let speed = 500; // 초기 속도(ms)
+let intervalId;
+
+let board = Array.from({ length: rows }, () => Array(cols).fill(0));
+for (let i = 0; i < rows * cols; i++) {
+    const cell = document.createElement('div');
+    cell.classList.add('cell');
+    game.appendChild(cell);
+}
+
+// 꾸밈 블록 생성
+const colors = ['red', 'orange', 'yellow', 'green', 'blue', 'purple', 'pink'];
+for (let i = 0; i < 32; i++) {
+    const block = document.createElement('div');
+    block.classList.add('decor-block');
+    block.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+    decor.appendChild(block);
+}
+
+// 테트로미노
+const tetrominoes = [
+    [[1,1,1,1]], // I
+    [[1,1],[1,1]], // O
+    [[0,1,0],[1,1,1]], // T
+    [[1,1,0],[0,1,1]], // S
+    [[0,1,1],[1,1,0]]  // Z
+];
+
+let currentPiece, currentRow, currentCol, currentColor;
+
+function newPiece() {
+    currentPiece = tetrominoes[Math.floor(Math.random() * tetrominoes.length)];
+    currentRow = 0;
+    currentCol = 3;
+    currentColor = colors[Math.floor(Math.random() * colors.length)];
+    if (!canMove(0, 0)) {
+        alert('게임 오버!');
+        board = Array.from({ length: rows }, () => Array(cols).fill(0));
+        score = 0;
+        combo = 0;
+        speed = 500;
+        clearInterval(intervalId);
+        intervalId = setInterval(gameLoop, speed);
+    }
+}
+
+function canMove(rowOffset, colOffset) {
+    for (let r = 0; r < currentPiece.length; r++) {
+        for (let c = 0; c < currentPiece[r].length; c++) {
+            if (currentPiece[r][c]) {
+                let newRow = currentRow + r + rowOffset;
+                let newCol = currentCol + c + colOffset;
+                if (newRow < 0 || newRow >= rows || newCol < 0 || newCol >= cols || board[newRow][newCol]) {
+                    return false;
+                }
+            }
+        }
+    }
+    return true;
+}
+
+function placePiece() {
+    for (let r = 0; r < currentPiece.length; r++) {
+        for (let c = 0; c < currentPiece[r].length; c++) {
+            if (currentPiece[r][c]) {
+                board[currentRow + r][currentCol + c] = currentColor;
+            }
+        }
+    }
+    clearLines();
+    newPiece();
+}
+
+function clearLines() {
+    let cleared = 0;
+    for (let r = rows - 1; r >= 0; r--) {
+        if (board[r].every(cell => cell !== 0)) {
+            board.splice(r, 1);
+            board.unshift(Array(cols).fill(0));
+            cleared++;
+        }
+    }
+    if (cleared > 0) {
+        combo = cleared;
+        let bonus = cleared === 1 ? 100 : cleared === 2 ? 300 : 500;
+        score += bonus;
+        triggerEffect();
+        updateSpeed();
+    } else {
+        combo = 0;
+    }
+}
+
+function triggerEffect() {
+    if (score % 500 === 0) {
+        game.classList.add('flash');
+        setTimeout(() => game.classList.remove('flash'), 1500);
+    }
+}
+
+function updateSpeed() {
+    if (score % 500 === 0 && speed > 100) {
+        speed -= 50;
+        clearInterval(intervalId);
+        intervalId = setInterval(gameLoop, speed);
+    }
+}
+
+function draw() {
+    const cells = document.querySelectorAll('.cell');
+    cells.forEach(cell => cell.style.backgroundColor = '#333');
+    for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+            if (board[r][c]) {
+                cells[r * cols + c].style.backgroundColor = board[r][c];
+            }
+        }
+    }
+    for (let r = 0; r < currentPiece.length; r++) {
+        for (let c = 0; c < currentPiece[r].length; c++) {
+            if (currentPiece[r][c]) {
+                let index = (currentRow + r) * cols + (currentCol + c);
+                cells[index].style.backgroundColor = currentColor;
+            }
+        }
+    }
+    scoreDisplay.textContent = `점수: ${score}`;
+    comboDisplay.textContent = `콤보: X${combo}`;
+}
+
+function gameLoop() {
+    if (canMove(1, 0)) {
+        currentRow++;
+    } else {
+        placePiece();
+    }
+    draw();
+}
+
+document.addEventListener('keydown', e => {
+    if (e.key === 'ArrowLeft' && canMove(0, -1)) currentCol--;
+    if (e.key === 'ArrowRight' && canMove(0, 1)) currentCol++;
+    if (e.key === 'ArrowDown' && canMove(1, 0)) currentRow++;
+    if (e.key === 'ArrowUp') rotate();
+    draw();
+});
+
+function rotate() {
+    const rotated = currentPiece[0].map((_, i) => currentPiece.map(row => row[i])).reverse();
+    const oldPiece = currentPiece;
+    currentPiece = rotated;
+    if (!canMove(0, 0)) currentPiece = oldPiece;
+}
+
+newPiece();
+intervalId = setInterval(gameLoop, speed);
+</script>
+</body>
+</html>
+``
